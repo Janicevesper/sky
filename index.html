@@ -723,6 +723,12 @@ async function ghGet(){
   }catch(e){ w.done(); return {kind: 'net'}; }
 }
 
+/* 老星星没存序号，读的时候按先后顺序补上，一个都不许缺 */
+function numberAll(arr){
+  for (var i = 0; i < arr.length; i++){ if (!arr[i].no) arr[i].no = i + 1; }
+  return arr;
+}
+
 function ghStar(arr, body){
   var now = Date.now();
   return {
@@ -738,12 +744,12 @@ function ghStar(arr, body){
 async function api(path, body){
   if (path === '/api/stars' || path === '/api/count'){
     var g = await ghGet();
-    if (g.kind === 'ok') return {kind: 'ok', data: {stars: g.data, total: g.data.length}};
+    if (g.kind === 'ok') return {kind: 'ok', data: {stars: numberAll(g.data), total: g.data.length}};
     try{
       var r2 = await fetch('stars.json?t=' + Date.now(), {cache: 'no-store'});
       if (r2.ok){
         var arr2 = await r2.json();
-        if (Array.isArray(arr2)) return {kind: 'ok', data: {stars: arr2, total: arr2.length}};
+        if (Array.isArray(arr2)) return {kind: 'ok', data: {stars: numberAll(arr2), total: arr2.length}};
       }
     }catch(e){}
     return g;
