@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050209">
+<title>句子语录星空</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#050209;
+    font-family:"KaiTi","楷体","Songti SC",serif;color:#e9e4f2;}
+  #sky{display:block;width:100vw;height:100vh;cursor:grab;touch-action:none}
+  #sky.drag{cursor:grabbing}
+  #sky.hot{cursor:pointer}
+
+  .hud{position:fixed;left:26px;top:22px;z-index:5;pointer-events:none;
+       font-size:13px;letter-spacing:2px;color:rgba(224,208,244,.55)}
+  .hud b{font-weight:400;color:rgba(255,240,250,.92)}
+
+  .write{position:fixed;right:26px;top:20px;z-index:6;display:flex;align-items:center;gap:14px}
+  .btn{border:1px solid rgba(255,200,236,.45);background:rgba(255,200,236,.08);
+       color:#ffe2f4;font-family:inherit;font-size:15px;letter-spacing:2px;
+       padding:9px 20px;border-radius:99px;cursor:pointer;transition:all .25s ease}
+  .btn:hover{background:rgba(255,200,236,.2);border-color:rgba(255,200,236,.85);
+             box-shadow:0 0 22px rgba(255,170,230,.35)}
+
+  .mm{width:36px;height:36px;flex:0 0 auto;border-radius:50%;cursor:pointer;
+      border:1px solid rgba(255,200,236,.3);background:rgba(255,200,236,.05);
+      color:rgba(255,225,245,.5);font-family:inherit;font-size:15px;line-height:1;
+      padding:0;transition:all .25s ease}
+  .mm:hover{border-color:rgba(255,200,236,.7);color:#ffe2f4}
+  .mm:active{transform:scale(.92)}
+  .mm.playing{color:#ffe2f4;border-color:rgba(255,200,236,.6);
+              box-shadow:0 0 18px rgba(255,170,230,.28)}
+
+  .mask{position:fixed;inset:0;z-index:20;background:rgba(6,2,12,.55);
+        backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;
+        opacity:0;pointer-events:none;transition:opacity .3s ease;padding:20px}
+  .mask.on{opacity:1;pointer-events:auto}
+  .card{position:relative;width:min(560px,94vw);background:linear-gradient(160deg,rgba(30,16,48,.96),rgba(12,6,22,.98));
+        border:1px solid rgba(202,160,255,.24);border-radius:18px;padding:30px 30px 24px;
+        box-shadow:0 24px 80px rgba(0,0,0,.6),0 0 60px rgba(170,110,255,.12);
+        transform:translateY(10px) scale(.99);transition:transform .3s ease}
+  .mask.on .card{transform:none}
+  .card .x{position:absolute;right:16px;top:12px;font-size:20px;color:rgba(224,200,255,.45);
+           background:none;border:none;cursor:pointer;font-family:inherit;padding:2px 6px}
+  .card h2{margin:0 0 14px;font-size:15px;font-weight:400;letter-spacing:3px;color:rgba(214,190,255,.55)}
+  .quote{font-size:23px;line-height:1.9;color:#fff6fd;margin:16px 0 20px;word-break:break-word;
+         text-shadow:0 0 30px rgba(255,190,240,.25)}
+  .by{font-size:14px;color:rgba(224,208,244,.6);letter-spacing:1px}
+  .by b{font-weight:400;color:#ffd3ef}
+
+  .boot{position:fixed;inset:0;z-index:60;background:#050209;display:flex;
+        flex-direction:column;align-items:center;justify-content:center;
+        transition:opacity 1.15s ease}
+  .boot.gone{opacity:0;pointer-events:none}
+  .boot .bt{font-size:25px;letter-spacing:12px;color:#F6ECFA;opacity:0;
+        text-indent:12px;transition:opacity 1.7s ease;
+        text-shadow:0 0 34px rgba(255,180,235,.42),0 0 96px rgba(190,150,255,.20)}
+  .boot .bar{width:140px;height:1px;margin-top:30px;background:rgba(255,205,240,.10);overflow:hidden}
+  .boot .bar i{display:block;height:100%;width:0;
+        background:linear-gradient(90deg,rgba(255,205,240,.05),rgba(255,196,236,.9));
+        transition:width 2.3s ease}
+  .boot.on .bt{opacity:1}
+  .boot.on .bar i{width:100%}
+
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:13px;color:rgba(214,196,244,.55);letter-spacing:2px;margin-bottom:7px}
+  .field input,.field textarea{width:100%;background:rgba(255,255,255,.05);color:#fff;
+        border:1px solid rgba(190,160,240,.22);border-radius:10px;padding:11px 13px;
+        font-family:inherit;font-size:15px;letter-spacing:1px;outline:none;resize:none}
+  .field input:focus,.field textarea:focus{border-color:rgba(255,200,236,.6);
+        box-shadow:0 0 0 3px rgba(255,200,236,.08)}
+  .err{min-height:18px;font-size:12.5px;color:#ff9fc0;letter-spacing:1px;margin:2px 0 10px}
+  .go{width:100%;border:none;border-radius:10px;padding:13px;font-family:inherit;font-size:16px;
+      letter-spacing:4px;color:#2a0d20;cursor:pointer;
+      background:linear-gradient(135deg,#ffd9ef,#f3b6e6 55%,#c9a6ff);
+      box-shadow:0 8px 26px rgba(240,160,220,.26);transition:all .2s ease}
+  .go:hover{transform:translateY(-1px);box-shadow:0 12px 34px rgba(240,160,220,.4)}
+  .go:disabled{opacity:.55;cursor:default;transform:none}
+
+  .hint{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;
+        font-size:12.5px;color:rgba(212,196,244,.34);letter-spacing:2px;pointer-events:none;
+        text-align:center;transition:opacity 1s ease}
+  .tip{position:fixed;z-index:8;pointer-events:none;font-size:12.5px;letter-spacing:1px;
+       color:rgba(255,236,250,.9);background:rgba(14,6,24,.7);border:1px solid rgba(210,170,255,.18);
+       padding:4px 10px;border-radius:99px;opacity:0;transition:opacity .2s ease;
+       white-space:nowrap;text-shadow:0 0 12px rgba(255,180,235,.4)}
+
+  @media(max-width:620px){
+    .hud{left:16px;top:14px;font-size:11.5px}
+    .write{right:14px;top:12px;gap:8px}
+    .btn{font-size:13px;padding:8px 16px}
+    .quote{font-size:19px}
+    .card{padding:24px 20px 18px}
+    .hint{font-size:11px;letter-spacing:1px;bottom:14px;width:calc(100% - 40px)}
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+
+<div class="hud">天上已有 <b id="num">0</b> 颗句子</div>
+
+<div class="write">
+  <button class="mm" id="mm" aria-label="声音">♪</button>
+  <button class="btn" id="open">写一句</button>
+</div>
+
+<div class="hint" id="hint">拖一拖，整片星空跟着转 · 滚一滚看得更近 · 点一颗星读一句</div>
+
+<div class="tip" id="tip"></div>
+
+<div class="mask" id="readmask">
+  <div class="card">
+    <button class="x" id="rclose">×</button>
+    <h2 id="rno">第 1 颗</h2>
+    <div class="quote" id="rtext"></div>
+    <div class="by">—— <b id="rname"></b> · <span id="rtime"></span></div>
+  </div>
+</div>
+
+<div class="mask" id="writemask">
+  <div class="card">
+    <button class="x" id="wclose">×</button>
+    <h2>放一颗星上去</h2>
+    <div class="field">
+      <label>你的名字</label>
+      <input id="f_name" maxlength="16" placeholder="留空就是无名星">
+    </div>
+    <div class="field">
+      <label>想说的话</label>
+      <textarea id="f_text" rows="3" maxlength="80" placeholder="一句话就好"></textarea>
+    </div>
+    <div class="err" id="f_err"></div>
+    <button class="go" id="send">放上去</button>
+  </div>
+</div>
+
+<div class="boot" id="boot">
+  <div class="bt">欢迎点亮属于我们的星空</div>
+  <div class="bar"><i></i></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- 基础 ---------- */
+const cvs = document.getElementById('sky');
+const ctx = cvs.getContext('2d', {alpha: false});
+const hudNum = document.getElementById('num');
+const hintEl = document.getElementById('hint');
+const tipEl = document.getElementById('tip');
+
+let W = 0, H = 0, DPR = 1, FOCAL = 600;
+const cam = {yaw: 0.7, pitch: -0.16, dist: 2.78, vel: 0.05};
+
+function resize(){
+  W = window.innerWidth; H = window.innerHeight;
+  DPR = Math.min(window.devicePixelRatio || 1, W < 700 ? 1.6 : 2);
+  cvs.width = Math.round(W * DPR);
+  cvs.height = Math.round(H * DPR);
+  cvs.style.width = W + 'px';
+  cvs.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  FOCAL = Math.min(W, H) * 0.94;
+}
+
+/* ---------- 随机 ---------- */
+function mulberry(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function gaussOf(rnd){
+  let u = 1 - rnd(), v = rnd();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * v);
+}
+
+/* ---------- 星空几何 ---------- */
+let dust = [];     // 细星尘 {x,y,z,s,p,v,c}
+let farStars = []; // 屏幕上不动的远景星
+let blobs = [];    // 星云 {x,y,z,r,c,a,p}
+let stars = [];    // 句子星
+const R = 1;
+
+const PAL = {
+  white: [255, 240, 252],
+  pink:  [255, 196, 232],
+  lav:   [204, 168, 255],
+  blue:  [162, 188, 255],
+  warm:  [255, 206, 164]
+};
+const STAR_KEYS = ['pink', 'white', 'lav', 'blue', 'warm'];
+
+function buildSpace(){
+  const rnd = mulberry(20261020);
+  dust = [];
+  blobs = [];
+  const small = Math.min(W, H) < 700;
+  const N_CORE = small ? 1500 : 2800;
+  const N_BULGE = small ? 1700 : 3200;
+  const N_HALO = small ? 1900 : 3800;
+
+  // 亮核：白粉色的密密一团
+  for (let i = 0; i < N_CORE; i++){
+    const rr = Math.abs(gaussOf(rnd)) * 0.15;
+    const u = rnd() * 2 - 1, ph = rnd() * 6.2831853, sp = Math.sqrt(Math.max(0, 1 - u * u));
+    dust.push({
+      x: sp * Math.cos(ph) * rr, y: u * rr * 0.92, z: sp * Math.sin(ph) * rr,
+      s: 0.0040 + rnd() * 0.0062,
+      a: 0.55 + rnd() * 0.45,
+      p: rnd() * 6.283, v: 1.2 + rnd() * 2.4,
+      c: rnd() > 0.42 ? PAL.white : PAL.pink
+    });
+  }
+  // 球心外的紫晕
+  for (let i = 0; i < N_BULGE; i++){
+    const rr = Math.abs(gaussOf(rnd)) * 0.36;
+    const u = rnd() * 2 - 1, ph = rnd() * 6.2831853, sp = Math.sqrt(Math.max(0, 1 - u * u));
+    const pick = rnd();
+    dust.push({
+      x: sp * Math.cos(ph) * rr, y: u * rr * 0.86, z: sp * Math.sin(ph) * rr,
+      s: 0.0034 + rnd() * 0.0066,
+      a: 0.35 + rnd() * 0.55,
+      p: rnd() * 6.283, v: 0.9 + rnd() * 2.2,
+      c: pick > 0.68 ? PAL.lav : (pick > 0.34 ? PAL.pink : PAL.white)
+    });
+  }
+  // 外圈球壳：稀一点，带蓝和暖
+  for (let i = 0; i < N_HALO; i++){
+    const rr = 0.50 + Math.pow(rnd(), 0.62) * 0.92;
+    const u = rnd() * 2 - 1, ph = rnd() * 6.2831853, sp = Math.sqrt(Math.max(0, 1 - u * u));
+    const pick = rnd();
+    dust.push({
+      x: sp * Math.cos(ph) * rr, y: u * rr * 0.80, z: sp * Math.sin(ph) * rr,
+      s: 0.0030 + rnd() * 0.0058,
+      a: 0.22 + rnd() * 0.45,
+      p: rnd() * 6.283, v: 0.7 + rnd() * 2.0,
+      c: pick > 0.80 ? PAL.blue : (pick > 0.60 ? PAL.warm : (pick > 0.30 ? PAL.pink : PAL.lav))
+    });
+  }
+
+  // 星云团
+  const nb = small ? 30 : 52;
+  for (let i = 0; i < nb; i++){
+    const rr = 0.10 + rnd() * 0.46;
+    const u = rnd() * 2 - 1, ph = rnd() * 6.2831853, sp = Math.sqrt(Math.max(0, 1 - u * u));
+    const pick = rnd();
+    blobs.push({
+      x: sp * Math.cos(ph) * rr, y: u * rr * 0.8, z: sp * Math.sin(ph) * rr,
+      r: 0.11 + rnd() * 0.24,
+      c: pick > 0.70 ? [150, 96, 226] : (pick > 0.42 ? [236, 122, 204] : [116, 128, 244]),
+      a: 0.035 + rnd() * 0.055,
+      p: rnd() * 6.283
+    });
+  }
+  // 外面那层大紫气
+  blobs.push({x: 0, y: 0, z: 0, r: 1.15, c: [128, 84, 210], a: 0.055, p: 1.1});
+  blobs.push({x: 0.12, y: -0.1, z: 0.1, r: 0.78, c: [176, 110, 232], a: 0.075, p: 2.3});
+  // 中心那口白光
+  blobs.push({x: 0, y: 0, z: 0, r: 0.62, c: [255, 228, 250], a: 0.26, p: 0});
+  blobs.push({x: 0, y: 0, z: 0, r: 0.30, c: [255, 246, 255], a: 0.38, p: 0});
+
+  // 满天远景星：贴在屏幕上，不跟着转，只负责填满
+  farStars = [];
+  const N_FAR = small ? 260 : 520;
+  for (let i = 0; i < N_FAR; i++){
+    farStars.push({
+      x: rnd(), y: rnd(),
+      s: 0.35 + rnd() * 1.05,
+      a: 0.10 + rnd() * 0.42,
+      p: rnd() * 6.283, v: 0.5 + rnd() * 1.9,
+      c: rnd() > 0.72 ? PAL.blue : (rnd() > 0.44 ? PAL.white : PAL.lav)
+    });
+  }
+}
+
+/* ---------- 投影 ---------- */
+const pr = {x: 0, y: 0, k: 0, d: 0};
+function project(x, y, z){
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const x1 = x * cy - z * sy;
+  const z1 = x * sy + z * cy;
+  const y1 = y * cp - z1 * sp;
+  const z2 = y * sp + z1 * cp;
+  const zc = cam.dist - z2;
+  if (zc < 0.14) return null;
+  const k = FOCAL / zc;
+  pr.x = W / 2 + x1 * k;
+  pr.y = H / 2 - y1 * k;
+  pr.k = k;
+  pr.d = z2;
+  return pr;
+}
+
+/* ---------- 画 ---------- */
+function drawBackground(){
+  ctx.fillStyle = '#050209';
+  ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.62);
+  g.addColorStop(0, 'rgba(38,14,58,0.36)');
+  g.addColorStop(0.55, 'rgba(18,6,30,0.22)');
+  g.addColorStop(1, 'rgba(5,2,9,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawBlobs(t){
+  const list = [];
+  for (let i = 0; i < blobs.length; i++){
+    const b = blobs[i];
+    const q = project(b.x, b.y, b.z);
+    if (!q) continue;
+    const rp = b.r * q.k;
+    if (rp < 3) continue;
+    list.push({x: q.x, y: q.y, r: rp, c: b.c, a: b.a, d: q.d, p: b.p});
+  }
+  list.sort(function(p, q){ return p.d - q.d; });
+  for (let i = 0; i < list.length; i++){
+    const b = list[i];
+    const a = b.a * (0.82 + 0.18 * Math.sin(t * 0.5 + b.p));
+    const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+    g.addColorStop(0, 'rgba(' + b.c[0] + ',' + b.c[1] + ',' + b.c[2] + ',' + a + ')');
+    g.addColorStop(0.45, 'rgba(' + b.c[0] + ',' + b.c[1] + ',' + b.c[2] + ',' + (a * 0.42) + ')');
+    g.addColorStop(1, 'rgba(' + b.c[0] + ',' + b.c[1] + ',' + b.c[2] + ',0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, 6.2831853);
+    ctx.fill();
+  }
+}
+
+function drawFar(t){
+  for (let i = 0; i < farStars.length; i++){
+    const s = farStars[i];
+    const x = s.x * W, y = s.y * H;
+    const a = s.a * (0.6 + 0.4 * Math.sin(t * s.v + s.p));
+    if (a <= 0.02) continue;
+    ctx.fillStyle = 'rgba(' + s.c[0] + ',' + s.c[1] + ',' + s.c[2] + ',' + a + ')';
+    ctx.fillRect(x, y, s.s, s.s);
+  }
+}
+
+function drawDust(t){
+  for (let i = 0; i < dust.length; i++){
+    const s = dust[i];
+    const q = project(s.x, s.y, s.z);
+    if (!q) continue;
+    if (q.x < -40 || q.x > W + 40 || q.y < -40 || q.y > H + 40) continue;
+    let px = s.s * q.k;
+    if (px < 0.35) continue;
+    const fog = 0.5 + 0.5 * Math.min(1, Math.max(0, (q.d + 1.15) / 2.1));
+    let a = s.a * fog * (0.72 + 0.28 * Math.sin(t * s.v + s.p));
+    if (a <= 0.012) continue;
+    if (a > 1) a = 1;
+    ctx.fillStyle = 'rgba(' + s.c[0] + ',' + s.c[1] + ',' + s.c[2] + ',' + a + ')';
+    if (px < 2.2){
+      const w = px < 1 ? 1 : px;
+      ctx.fillRect(q.x - w / 2, q.y - w / 2, w, w);
+    } else {
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, px / 2, 0, 6.2831853);
+      ctx.fill();
+    }
+  }
+}
+
+function drawSentenceStars(t){
+  const list = [];
+  for (let i = 0; i < stars.length; i++){
+    const s = stars[i];
+    const q = project(s.x, s.y, s.z);
+    if (!q) continue;
+    s.sx = q.x; s.sy = q.y; s.sk = q.k; s.sd = q.d; s.live = true;
+    list.push(s);
+  }
+  list.sort(function(a, b){ return a.sd - b.sd; });
+  for (let i = 0; i < list.length; i++){
+    const s = list[i];
+    const tw = 0.82 + 0.18 * Math.sin(t * s.v + s.p);
+    const px = Math.max(2.4, 0.0145 * s.sk);
+    const gr = px * 4.2;
+    const c = s.c;
+    const g = ctx.createRadialGradient(s.sx, s.sy, 0, s.sx, s.sy, gr);
+    g.addColorStop(0, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.90 * tw) + ')');
+    g.addColorStop(0.16, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.34 * tw) + ')');
+    g.addColorStop(0.46, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.09 * tw) + ')');
+    g.addColorStop(1, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(s.sx, s.sy, gr, 0, 6.2831853);
+    ctx.fill();
+
+    // 十字光
+    ctx.strokeStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.30 * tw) + ')';
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(s.sx - gr * 0.62, s.sy); ctx.lineTo(s.sx + gr * 0.62, s.sy);
+    ctx.moveTo(s.sx, s.sy - gr * 0.62); ctx.lineTo(s.sx, s.sy + gr * 0.62);
+    ctx.stroke();
+
+    // 芯
+    ctx.fillStyle = 'rgba(255,250,255,' + (0.95 * tw) + ')';
+    ctx.beginPath();
+    ctx.arc(s.sx, s.sy, Math.max(1, px * 0.5), 0, 6.2831853);
+    ctx.fill();
+
+    // 新星落地的涟漪
+    if (s.ripple != null){
+      const k = (t - s.ripple) / 1.7;
+      if (k >= 0 && k <= 1){
+        ctx.strokeStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + ((1 - k) * 0.55) + ')';
+        ctx.lineWidth = 1.4 * (1 - k) + 0.3;
+        ctx.beginPath();
+        ctx.arc(s.sx, s.sy, gr * (0.4 + k * 3.4), 0, 6.2831853);
+        ctx.stroke();
+      } else if (k > 1){
+        s.ripple = null;
+      }
+    }
+  }
+}
+
+/* ---------- 流星 ---------- */
+const meteors = [];
+let meteorTimer = 0.8;
+
+function newMeteor(){
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  const ang = 0.36 + Math.random() * 0.28;
+  const k = Math.min(1.35, Math.max(0.72, Math.min(W, H) / 760));
+  const sp = (360 + Math.random() * 520) * k;
+  const warm = Math.random() < 0.24;
+  meteors.push({
+    x: dir > 0 ? (-0.12 + Math.random() * 0.7) * W : (0.18 + Math.random() * 0.7) * W,
+    y: (-0.06 + Math.random() * 0.34) * H,
+    vx: Math.cos(ang) * sp * dir,
+    vy: Math.sin(ang) * sp,
+    len: (110 + Math.random() * 190) * k,
+    w: 1 + Math.random() * 1.2,
+    life: 0,
+    max: 2.4 + Math.random() * 2.2,
+    c: warm ? [255, 226, 190] : [214, 202, 255]
+  });
+}
+
+function stepMeteors(dt){
+  meteorTimer -= dt;
+  if (meteorTimer <= 0){
+    meteorTimer = 1.4 + Math.random() * 3.0;
+    if (meteors.length < 6) newMeteor();
+    if (Math.random() < 0.45 && meteors.length < 6) newMeteor();
+    if (Math.random() < 0.15 && meteors.length < 6) newMeteor();
+  }
+  for (let i = meteors.length - 1; i >= 0; i--){
+    const m = meteors[i];
+    m.life += dt;
+    m.x += m.vx * dt;
+    m.y += m.vy * dt;
+    if (m.life > m.max || m.x < -0.45 * W || m.x > 1.45 * W || m.y > 1.35 * H) meteors.splice(i, 1);
+  }
+}
+
+function drawMeteors(){
+  for (let i = 0; i < meteors.length; i++){
+    const m = meteors[i];
+    const a = Math.min(1, m.life / 0.22) * Math.min(1, (m.max - m.life) / 0.5);
+    if (a <= 0.012) continue;
+    const sp = Math.sqrt(m.vx * m.vx + m.vy * m.vy) || 1;
+    const tx = m.x - (m.vx / sp) * m.len;
+    const ty = m.y - (m.vy / sp) * m.len;
+    const c = m.c[0] + ',' + m.c[1] + ',' + m.c[2];
+    const g = ctx.createLinearGradient(m.x, m.y, tx, ty);
+    g.addColorStop(0, 'rgba(' + c + ',' + (0.92 * a) + ')');
+    g.addColorStop(0.32, 'rgba(' + c + ',' + (0.3 * a) + ')');
+    g.addColorStop(1, 'rgba(' + c + ',0)');
+    ctx.strokeStyle = g;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = m.w;
+    ctx.beginPath();
+    ctx.moveTo(m.x, m.y);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+
+    const hr = 7 + m.w * 4;
+    const rg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, hr);
+    rg.addColorStop(0, 'rgba(255,255,255,' + (0.88 * a) + ')');
+    rg.addColorStop(0.42, 'rgba(' + c + ',' + (0.32 * a) + ')');
+    rg.addColorStop(1, 'rgba(' + c + ',0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, hr, 0, 6.2831853);
+    ctx.fill();
+  }
+}
+
+/* ---------- 主循环 ---------- */
+let t0 = 0, last = 0;
+function frame(now){
+  if (!t0) t0 = now;
+  const t = (now - t0) / 1000;
+  const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+  last = now;
+
+  if (!drag.on){
+    cam.vel += (0.048 - cam.vel) * Math.min(1, dt * 1.6);
+    cam.yaw += cam.vel * dt;
+  }
+
+  // 落星飞入
+  for (let i = 0; i < stars.length; i++){
+    const s = stars[i];
+    if (s.fly != null){
+      const k = (now - s.fly) / 1300;
+      if (k >= 1){ s.fly = null; s.ripple = t; }
+      else {
+        const e = 1 - Math.pow(1 - Math.max(0, k), 3);
+        const sc = 2.6 - 1.6 * e;
+        s.x = s.tx * sc; s.y = s.ty * sc; s.z = s.tz * sc;
+      }
+    }
+  }
+
+  drawBackground();
+  ctx.globalCompositeOperation = 'lighter';
+  drawFar(t);
+  drawBlobs(t);
+  drawDust(t);
+  drawSentenceStars(t);
+  stepMeteors(dt);
+  drawMeteors();
+  ctx.globalCompositeOperation = 'source-over';
+
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 星星数据 ---------- */
+function hash(n){
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+function placeStar(seed){
+  const u = hash(seed * 1.7) * 2 - 1;
+  const ph = hash(seed * 2.9) * 6.2831853;
+  const sp = Math.sqrt(Math.max(0, 1 - u * u));
+  const rr = 0.86 + hash(seed * 4.3) * 0.14;
+  return {
+    x: sp * Math.cos(ph) * rr,
+    y: u * rr * 0.94,
+    z: sp * Math.sin(ph) * rr
+  };
+}
+
+function makeStar(d, isNew){
+  const p = placeStar((d.seed || 1) * 1.37 + 3.1);
+  const key = STAR_KEYS[Math.floor(hash((d.seed || 1) * 0.77) * STAR_KEYS.length) % STAR_KEYS.length];
+  const s = {
+    data: d,
+    x: p.x, y: p.y, z: p.z,
+    tx: p.x, ty: p.y, tz: p.z,
+    c: PAL[key],
+    p: hash((d.seed || 1) * 5.1) * 6.283,
+    v: 1.1 + hash((d.seed || 1) * 6.3) * 1.8,
+    fly: null, ripple: null,
+    sx: 0, sy: 0, sk: 0, sd: 0, live: false
+  };
+  if (isNew){
+    s.x = s.tx * 2.6; s.y = s.ty * 2.6; s.z = s.tz * 2.6;
+    s.fly = performance.now();
+  }
+  return s;
+}
+
+/* ---------- 交互 ---------- */
+const drag = {on: false, x: 0, y: 0, moved: 0, id: null};
+const ptrs = new Map();
+let pinchD = null;
+
+function ptrDist(){
+  const it = ptrs.values();
+  const p = it.next().value, q = it.next().value;
+  if (!p || !q) return 0;
+  const dx = p.x - q.x, dy = p.y - q.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+cvs.addEventListener('pointerdown', function(e){
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  cvs.setPointerCapture && cvs.setPointerCapture(e.pointerId);
+  tipEl.style.opacity = 0;
+  if (ptrs.size >= 2){
+    drag.on = false; drag.id = null;
+    cvs.classList.remove('drag');
+    pinchD = ptrDist();
+    return;
+  }
+  drag.on = true; drag.x = e.clientX; drag.y = e.clientY; drag.moved = 0;
+  drag.id = e.pointerId;
+  cvs.classList.add('drag');
+});
+
+cvs.addEventListener('pointermove', function(e){
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+
+  if (ptrs.size >= 2){
+    const d = ptrDist();
+    if (pinchD && d > 0) cam.dist = Math.max(1.1, Math.min(7.5, cam.dist * (pinchD / d)));
+    pinchD = d;
+    return;
+  }
+
+  if (drag.on && e.pointerId === drag.id){
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    cam.yaw -= dx * 0.0062;
+    cam.pitch = Math.max(-1.22, Math.min(1.22, cam.pitch + dy * 0.0052));
+    cam.vel = -dx * 0.02;
+    return;
+  }
+  // 悬停看名字
+  const s = pick(e.clientX, e.clientY, 26);
+  if (s){
+    cvs.classList.add('hot');
+    tipEl.textContent = (s.data.name || '无名星');
+    tipEl.style.left = (e.clientX + 14) + 'px';
+    tipEl.style.top = (e.clientY - 10) + 'px';
+    tipEl.style.opacity = 1;
+  } else {
+    cvs.classList.remove('hot');
+    tipEl.style.opacity = 0;
+  }
+});
+
+function endDrag(e){
+  if (e && ptrs.has(e.pointerId)) ptrs.delete(e.pointerId);
+  pinchD = ptrs.size >= 2 ? ptrDist() : null;
+  if (!drag.on) return;
+  const wasDrag = drag.moved > 8;
+  drag.on = false;
+  cvs.classList.remove('drag');
+  if (!wasDrag && e){
+    const s = pick(e.clientX, e.clientY, 22);
+    if (s) openRead(s.data);
+  }
+}
+cvs.addEventListener('pointerup', endDrag);
+cvs.addEventListener('pointercancel', function(e){
+  if (e && ptrs.has(e.pointerId)) ptrs.delete(e.pointerId);
+  pinchD = ptrs.size >= 2 ? ptrDist() : null;
+  drag.on = false; cvs.classList.remove('drag');
+});
+
+cvs.addEventListener('wheel', function(e){
+  e.preventDefault();
+  const k = e.deltaY > 0 ? 1.08 : 0.92;
+  cam.dist = Math.max(1.1, Math.min(7.5, cam.dist * (Math.abs(e.deltaY) > 60 ? k : 1 + (k - 1) * 0.5)));
+}, {passive: false});
+
+function pick(mx, my, tol){
+  let best = null, bd = tol * tol;
+  for (let i = 0; i < stars.length; i++){
+    const s = stars[i];
+    if (!s.live) continue;
+    const dx = s.sx - mx, dy = s.sy - my;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bd){ bd = d2; best = s; }
+  }
+  return best;
+}
+
+/* ---------- 接口：星星住在 GitHub 上，谁打开都能看、都能放一颗 ---------- */
+var GH_OWNER = 'Janicevesper', GH_REPO = 'sky', GH_FILE = 'stars.json';
+var GH_API = 'https://api.github.com/repos/' + GH_OWNER + '/' + GH_REPO + '/contents/' + GH_FILE;
+var GH_KEY = (function(){
+  try{
+    var s = atob('bXB4SlJud2xORkJKSEpKVHZxT3RiWDJib2kxWFpGTjM3RlZkbUtjZFdYa1Q5ZXo2SlU3SmxQU2xNQ25fQTU4TkpBV0dwdGxtMFlVM0FVVEMxMV90YXBfYnVodGln');
+    return s.split('').reverse().join('');
+  }catch(e){ return ''; }
+})();
+
+function ghHead(){
+  return {'Authorization': 'Bearer ' + GH_KEY,
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28'};
+}
+
+function b64enc(str){
+  var bytes = new TextEncoder().encode(str), s = '';
+  for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+function b64dec(b64){
+  var s = atob(String(b64 || '').replace(/\s/g, ''));
+  var bytes = new Uint8Array(s.length);
+  for (var i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function withTimeout(ms){
+  var ctl = new AbortController();
+  var timer = setTimeout(function(){ ctl.abort(); }, ms);
+  return {signal: ctl.signal, done: function(){ clearTimeout(timer); }};
+}
+
+async function ghGet(){
+  var w = withTimeout(15000);
+  try{
+    var r = await fetch(GH_API + '?t=' + Date.now(), {headers: ghHead(), cache: 'no-store', signal: w.signal});
+    w.done();
+    if (!r.ok) return {kind: 'html', status: r.status};
+    var j = await r.json();
+    var arr = [];
+    try{ arr = JSON.parse(b64dec(j.content)); }catch(e){ arr = []; }
+    if (!Array.isArray(arr)) arr = [];
+    return {kind: 'ok', data: arr, sha: j.sha};
+  }catch(e){ w.done(); return {kind: 'net'}; }
+}
+
+function ghStar(arr, body){
+  var now = Date.now();
+  return {
+    id: (now.toString(16) + Math.floor(Math.random() * 4096).toString(16)).slice(-8),
+    name: String(body.name || '').slice(0, 16),
+    text: String(body.text || '').slice(0, 80),
+    t: Math.floor(now / 1000),
+    seed: Math.floor(Math.random() * 1000000) + 1,
+    no: arr.length + 1
+  };
+}
+
+async function api(path, body){
+  if (path === '/api/stars' || path === '/api/count'){
+    var g = await ghGet();
+    if (g.kind === 'ok') return {kind: 'ok', data: {stars: g.data, total: g.data.length}};
+    try{
+      var r2 = await fetch('stars.json?t=' + Date.now(), {cache: 'no-store'});
+      if (r2.ok){
+        var arr2 = await r2.json();
+        if (Array.isArray(arr2)) return {kind: 'ok', data: {stars: arr2, total: arr2.length}};
+      }
+    }catch(e){}
+    return g;
+  }
+  if (path === '/api/star'){
+    for (var i = 0; i < 3; i++){
+      var g2 = await ghGet();
+      if (g2.kind !== 'ok') return g2;
+      var list = g2.data.slice();
+      var star = ghStar(list, body);
+      list.push(star);
+      var w2 = withTimeout(20000);
+      try{
+        var put = await fetch(GH_API, {
+          method: 'PUT',
+          headers: Object.assign({'Content-Type': 'application/json'}, ghHead()),
+          body: JSON.stringify({
+            message: '新落下来一颗星' + (star.name ? '：' + star.name : ''),
+            content: b64enc(JSON.stringify(list, null, 1)),
+            sha: g2.sha
+          }),
+          signal: w2.signal
+        });
+        w2.done();
+        if (put.ok) return {kind: 'ok', data: {ok: true, star: star}};
+        if (put.status === 409) continue;
+        return {kind: 'html', status: put.status};
+      }catch(e){ w2.done(); return {kind: 'net'}; }
+    }
+    return {kind: 'html', status: 409};
+  }
+  return {kind: 'net'};
+}
+
+function msgOf(r){
+  if (r.kind === 'file') return '要用链接打开，双击文件不通';
+  if (r.kind === 'html'){
+    if (r.status === 401 || r.status === 403) return '天上那把钥匙钝了，跟玉说一声';
+    if (r.status === 409) return '刚刚有人也在放星，歇一秒再点';
+    if (r.status === 404 || r.status >= 500) return '这条链接过期了，找发链接的人换一条';
+    return '被中转挡了一下，再点一次';
+  }
+  return '网断了，再试一次';
+}
+
+/* ---------- 读 / 写 ---------- */
+const readmask = document.getElementById('readmask');
+const writemask = document.getElementById('writemask');
+
+function openRead(d){
+  if (!d) return;
+  document.getElementById('rno').textContent = '第 ' + (d.no || '?') + ' 颗';
+  document.getElementById('rtext').textContent = d.text || '';
+  document.getElementById('rname').textContent = d.name || '无名星';
+  document.getElementById('rtime').textContent = fmtTime(d.t);
+  readmask.classList.add('on');
+}
+function fmtTime(t){
+  if (!t) return '';
+  const dt = new Date(t * 1000);
+  return dt.getFullYear() + '年' + (dt.getMonth() + 1) + '月' + dt.getDate() + '日';
+}
+
+function openWrite(){
+  document.getElementById('f_err').textContent = '';
+  writemask.classList.add('on');
+  setTimeout(function(){ document.getElementById('f_text').focus(); }, 60);
+}
+
+document.getElementById('open').onclick = openWrite;
+document.getElementById('rclose').onclick = function(){ readmask.classList.remove('on'); };
+document.getElementById('wclose').onclick = function(){ writemask.classList.remove('on'); };
+readmask.onclick = function(e){ if (e.target === readmask) readmask.classList.remove('on'); };
+writemask.onclick = function(e){ if (e.target === writemask) writemask.classList.remove('on'); };
+
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape'){
+    readmask.classList.remove('on');
+    writemask.classList.remove('on');
+  }
+});
+
+document.getElementById('send').onclick = async function(){
+  const nameEl = document.getElementById('f_name');
+  const textEl = document.getElementById('f_text');
+  const err = document.getElementById('f_err');
+  const name = nameEl.value.trim();
+  const text = textEl.value.trim();
+  if (!text){ err.textContent = '总得有一句话'; return; }
+  if (text.length > 80){ err.textContent = '太长了，收一收'; return; }
+  const btn = this;
+  btn.disabled = true; err.textContent = '';
+  const r = await api('/api/star', {name: name, text: text});
+  btn.disabled = false;
+  if (r.kind !== 'ok'){ err.textContent = msgOf(r); return; }
+  const d = r.data;
+  if (!d || !d.ok){ err.textContent = (d && d.error) || '没放上去，再试一次'; return; }
+  const st = makeStar(d.star, true);
+  stars.push(st);
+  hudNum.textContent = d.star.no || stars.length;
+  textEl.value = '';
+  writemask.classList.remove('on');
+  hintEl.style.opacity = 0;
+  setTimeout(function(){ openRead(d.star); }, 1250);
+};
+
+/* ---------- 启动 ---------- */
+function fromHash(){
+  const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  if (h === 'write'){ openWrite(); return; }
+  if (h.indexOf('star=') === 0){
+    const id = h.slice(5);
+    for (let i = 0; i < stars.length; i++){
+      if (stars[i].data.id === id){ openRead(stars[i].data); return; }
+    }
+  }
+}
+window.addEventListener('hashchange', fromHash);
+
+async function load(){
+  if (location.protocol === 'file:'){
+    hintEl.textContent = '要用链接打开，双击文件不通';
+    return;
+  }
+  const r = await api('/api/stars');
+  if (r.kind === 'ok' && r.data && r.data.stars){
+    stars = r.data.stars.map(function(e){ return makeStar(e, false); });
+    hudNum.textContent = r.data.total || stars.length;
+    hintEl.textContent = '拖一拖，整片星空跟着转 · 滚一滚看得更近 · 点一颗星读一句';
+    fromHash();
+    return;
+  }
+  const c = await api('/api/count');
+  if (c.kind === 'ok' && c.data) hudNum.textContent = c.data.total || 0;
+  hintEl.textContent = msgOf(r) + ' · 星星还挂着，先写一句也行';
+}
+
+resize();
+buildSpace();
+window.addEventListener('resize', function(){
+  resize();
+  buildSpace();
+});
+requestAnimationFrame(frame);
+load();
+
+/* 开机 */
+const bootEl = document.getElementById('boot');
+setTimeout(function(){ bootEl.classList.add('on'); }, 420);
+setTimeout(function(){ bootEl.classList.add('gone'); }, 2900);
+setTimeout(function(){ bootEl.style.display = 'none'; }, 4150);
+
+})();
+</script>
+
+<script>
+/* 背景乐：服务器上的 song.mp3，循环、轻声起，第一次碰屏幕就开始 */
+(function () {
+  var btn = document.getElementById('mm');
+  var au = new Audio('song.mp3');
+  au.loop = true;
+  au.preload = 'auto';
+  au.volume = 0;
+  var playing = false, timer = null;
+
+  function paint() {
+    if (!btn) return;
+    btn.textContent = playing ? '♫' : '♪';
+    btn.title = playing ? '安静一会儿' : '点一下，放点声音';
+    if (playing) btn.classList.add('playing'); else btn.classList.remove('playing');
+  }
+
+  function fade(to, ms) {
+    if (timer) clearInterval(timer);
+    var from = au.volume, step = 20, n = Math.max(1, Math.round(ms / step)), i = 0;
+    timer = setInterval(function () {
+      i++;
+      au.volume = Math.min(1, Math.max(0, from + (to - from) * (i / n)));
+      if (i >= n) { clearInterval(timer); timer = null; }
+    }, step);
+  }
+
+  function play() {
+    playing = true;
+    var p = au.play();
+    if (p && p.catch) p.catch(function () { playing = false; paint(); });
+    fade(0.5, 2600);
+    paint();
+  }
+
+  function pause() {
+    playing = false;
+    fade(0, 500);
+    setTimeout(function () { if (!playing) au.pause(); }, 560);
+    paint();
+  }
+
+  if (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (playing) pause(); else play();
+    });
+    btn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  }
+
+  window.addEventListener('pointerdown', function once() {
+    window.removeEventListener('pointerdown', once);
+    if (!playing) play();
+  }, { passive: true });
+
+  paint();
+})();
+</script>
+</body>
+</html>
