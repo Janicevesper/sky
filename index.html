@@ -909,10 +909,15 @@ setTimeout(function(){ bootEl.style.display = 'none'; }, 4150);
 /* 背景乐：服务器上的 song.mp3，循环、轻声起，第一次碰屏幕就开始 */
 (function () {
   var btn = document.getElementById('mm');
-  var au = new Audio('song.mp3');
+  var au = new Audio();
+  au.src = 'song.mp3';
   au.loop = true;
   au.preload = 'auto';
   au.volume = 0;
+  au.setAttribute('playsinline', '');
+  au.setAttribute('webkit-playsinline', '');
+  au.style.display = 'none';
+  document.body.appendChild(au);
   var playing = false, timer = null;
 
   function paint() {
@@ -946,6 +951,20 @@ setTimeout(function(){ bootEl.style.display = 'none'; }, 4150);
     setTimeout(function () { if (!playing) au.pause(); }, 560);
     paint();
   }
+
+  /* 一遍放完自己接上，断了也接上，不让它停 */
+  au.addEventListener('ended', function () {
+    if (!playing) return;
+    try { au.currentTime = 0; } catch (e) {}
+    var p2 = au.play();
+    if (p2 && p2.catch) p2.catch(function () {});
+  });
+
+  setInterval(function () {
+    if (!playing) return;
+    if (au.ended) { try { au.currentTime = 0; } catch (e) {} au.play(); return; }
+    if (au.paused) { var p3 = au.play(); if (p3 && p3.catch) p3.catch(function () {}); }
+  }, 2500);
 
   if (btn) {
     btn.addEventListener('click', function (e) {
